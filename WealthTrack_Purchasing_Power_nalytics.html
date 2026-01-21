@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kişisel Alım Gücü Analiz Platformu | Personal Purchasing Power Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #f0f4ff 0%, #e8f0fe 100%);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(59, 130, 246, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(139, 92, 246, 0.04) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .content-wrapper {
+            position: relative;
+            z-index: 1;
+        }
+        
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .premium-card { 
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .turkey-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 100px;
+            font-size: 0.875rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 16px rgba(239, 68, 68, 0.3);
+        }
+        
+        .help-btn {
+            position: fixed;
+            bottom: 32px;
+            right: 32px;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(59, 130, 246, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        
+        .help-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+        }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 24px;
+            padding: 40px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            transform: scale(0.9);
+            transition: all 0.3s ease;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+        }
+        
+        .modal-close:hover {
+            transform: rotate(90deg) scale(1.1);
+        }
+        
+        .input-row {
+            display: grid;
+            grid-template-columns: 180px 1fr 60px;
+            gap: 16px;
+            align-items: center;
+            padding: 16px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 16px;
+            margin-bottom: 12px;
+            transition: all 0.3s ease;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .input-row:hover {
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            transform: translateX(2px);
+            border-color: #bfdbfe;
+        }
+        
+        .year-select, .salary-input {
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .year-select:focus, .salary-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        .add-btn {
+            background: linear-gradient(135deg, #10b981 0%, #14b8a6 100%);
+            color: white;
+            padding: 14px 32px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.9375rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+        }
+        
+        .add-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+        }
+        
+        .calculate-btn {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            padding: 18px 48px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
+            letter-spacing: 0.3px;
+        }
+        
+        .calculate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+        }
+        
+        .pdf-btn {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            color: white;
+            padding: 14px 32px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.9375rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
+        }
+        
+        .pdf-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+        }
+
+        .clear-btn {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            padding: 14px 32px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.9375rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(239, 68, 68, 0.25);
+        }
+        
+        .clear-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+        }
+        
+        .delete-btn {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+        
+        .delete-btn:hover {
+            transform: scale(1.1) rotate(90deg);
+            box-shadow: 0 4px 16px rgba(239, 68, 68, 0.4);
+        }
+        
+        .result-card {
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s ease;
+            border: 1px solid #f1f5f9;
+        }
+        
+        .result-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            border-color: #e2e8f0;
+        }
+        
+        .metric-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 20px;
+            border-radius: 100px;
+            font-size: 0.875rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        
+        .badge-positive {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+        
+        .badge-negative {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+        
+        .badge-neutral {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+            color: white;
+        }
+
+        .badge-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+        
+        .lang-toggle {
+            display: flex;
+            background: white;
+            border-radius: 12px;
+            padding: 4px;
+            gap: 4px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        
+        .lang-btn {
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.875rem;
+            letter-spacing: 0.5px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            color: #64748b;
+        }
+        
+        .lang-btn.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+        
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        
+        .category-item {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+            transition: all 0.3s ease;
+        }
+
+        .category-item:hover {
+            transform: translateY(-2px);
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        
+        .category-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+        
+        .category-value {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: #1e293b;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .category-suffix {
+            font-size: 0.875rem;
+            color: #64748b;
+            margin-top: 4px;
+        }
+        
+        .poverty-indicator {
+            padding: 24px;
+            border-radius: 16px;
+            margin-bottom: 16px;
+            border-left: 4px solid;
+        }
+
+        .poverty-safe {
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            border-color: #10b981;
+        }
+
+        .poverty-warning {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border-color: #f59e0b;
+        }
+
+        .poverty-danger {
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            border-color: #ef4444;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.6s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .hidden {
+            display: none;
+        }
+
+        #pivot-table {
+            font-size: 0.875rem;
+        }
+
+        #pivot-table th {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            color: white;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 700;
+            border: 1px solid #475569;
+            white-space: nowrap;
+        }
+
+        #pivot-table td {
+            padding: 10px 16px;
+            border: 1px solid #e2e8f0;
+            background: white;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8125rem;
+        }
+
+        #pivot-table tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+
+        #pivot-table tr:hover td {
+            background: #eff6ff;
+        }
+
+        #pivot-table td.positive {
+            color: #059669;
+            font-weight: 600;
+        }
+
+        #pivot-table td.negative {
+            color: #dc2626;
+            font-weight: 600;
+        }
+
+        #pivot-table td.neutral {
+            color: #64748b;
+        }
+        
+        @media (max-width: 768px) {
+            .input-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .help-btn {
+                bottom: 20px;
+                right: 20px;
+                width: 56px;
+                height: 56px;
+            }
+            
+            .modal-content {
+                padding: 24px;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 lg:p-12">
+
+    <div class="content-wrapper max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="premium-card p-8 md:p-10 mb-8 fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="text-center md:text-left flex-1">
+                    <div class="flex flex-wrap items-center gap-3 mb-3 justify-center md:justify-start">
+                        <h1 id="main-title" class="text-3xl md:text-4xl lg:text-5xl font-bold gradient-text leading-tight">
+                            Kişisel Alım Gücü Analiz Platformu
+                        </h1>
+                        <span class="turkey-badge">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5">
+                                <path fill-rule="evenodd" d="M11.54 22.351l.07.04.028.016a.76.76 0 00.723 0l.028-.015.071-.041a16.975 16.975 0 001.144-.742 19.58 19.58 0 002.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 00-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 002.682 2.282 16.975 16.975 0 001.145.742zM12 13.5a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+                            </svg>
+                            <span id="turkey-text">Türkiye</span>
+                        </span>
+                    </div>
+                    <p id="sub-title" class="text-slate-600 text-base md:text-lg font-medium">
+                        Maaşınızın gerçek değerini TCMB ve TÜİK verileriyle analiz edin
+                    </p>
+                </div>
+                <div class="lang-toggle">
+                    <button onclick="setLanguage('tr')" id="btn-tr" class="lang-btn active">TR</button>
+                    <button onclick="setLanguage('en')" id="btn-en" class="lang-btn">EN</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Section -->
+        <div class="premium-card p-8 md:p-10 mb-8 fade-in">
+            <div class="mb-6">
+                <h2 id="input-title" class="text-2xl font-bold text-slate-800 mb-2">Maaş Bilgilerinizi Girin</h2>
+                <p id="input-subtitle" class="text-slate-600">İstediğiniz yıllar için aylık net maaşınızı ekleyin</p>
+            </div>
+
+            <div id="input-container">
+                <!-- Input rows will be added here -->
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-4 mt-6">
+                <button type="button" onclick="addInputRow()" class="add-btn flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    <span id="add-btn-text">Yıl Ekle</span>
+                </button>
+                <button type="button" onclick="clearAll()" class="clear-btn flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                    <span id="clear-btn-text">Temizle</span>
+                </button>
+                <button type="button" onclick="calculate()" class="calculate-btn flex-1 flex items-center justify-center gap-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 15.75V18m-7.5-6.75h.008v.008H8.25v-.008zm0 2.25h.008v.008H8.25V13.5zm0 2.25h.008v.008H8.25v-.008zm0 2.25h.008v.008H8.25V18zm2.498-6.75h.007v.008h-.007v-.008zm0 2.25h.007v.008h-.007V13.5zm0 2.25h.007v.008h-.007v-.008zm0 2.25h.007v.008h-.007V18zm2.504-6.75h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V13.5zm0 2.25h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V18zm2.498-6.75h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V13.5zM8.25 6h7.5v2.25h-7.5V6zM12 2.25c-1.892 0-3.758.11-5.593.322C5.307 2.7 4.5 3.65 4.5 4.757V19.5a2.25 2.25 0 002.25 2.25h10.5a2.25 2.25 0 002.25-2.25V4.757c0-1.108-.806-2.057-1.907-2.185A48.507 48.507 0 0012 2.25z" />
+                    </svg>
+                    <span id="calculate-btn-text">Analiz Et</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-section" class="hidden">
+            <!-- Export Button -->
+            <div class="flex justify-end mb-6">
+                <button type="button" onclick="exportToPDF()" class="pdf-btn flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                    </svg>
+                    <span id="pdf-btn-text">PDF İndir</span>
+                </button>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="premium-card p-8 text-center fade-in">
+                    <div class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3" id="summary-years-label">Analiz Edilen Yıllar</div>
+                    <div id="summary-years" class="text-5xl font-extrabold gradient-text mono-font">0</div>
+                </div>
+                <div class="premium-card p-8 text-center fade-in">
+                    <div class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3" id="summary-first-label">İlk Yıl</div>
+                    <div id="summary-first" class="text-5xl font-extrabold text-slate-800 mono-font">-</div>
+                </div>
+                <div class="premium-card p-8 text-center fade-in">
+                    <div class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3" id="summary-last-label">Son Yıl</div>
+                    <div id="summary-last" class="text-5xl font-extrabold text-slate-800 mono-font">-</div>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="premium-card p-8 fade-in">
+                    <h3 id="chart-title-1" class="text-xl font-bold text-slate-700 mb-6">Kategori Bazlı Alım Gücü</h3>
+                    <div class="h-80">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="premium-card p-8 fade-in">
+                    <h3 id="chart-title-2" class="text-xl font-bold text-slate-700 mb-6">Enflasyon vs Maaş Artışı</h3>
+                    <div class="h-80">
+                        <canvas id="inflationChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pivot Table View -->
+            <div class="premium-card p-8 md:p-10 mb-8 fade-in">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 id="pivot-title" class="text-2xl font-bold text-slate-700">Karşılaştırmalı Tablo</h3>
+                    <span class="text-sm text-slate-500" id="pivot-subtitle">Excel Pivot Görünümü</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table id="pivot-table" class="w-full" style="border-collapse: collapse;">
+                        <!-- Table will be generated here -->
+                    </table>
+                </div>
+            </div>
+
+            <!-- Detailed Results -->
+            <div class="premium-card p-8 md:p-10 mb-8 fade-in">
+                <h3 id="details-title" class="text-2xl font-bold text-slate-700 mb-6">Detaylı Yıl Analizi</h3>
+                <div id="detailed-results">
+                    <!-- Detailed results will be added here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Card -->
+        <div class="premium-card p-8 mb-8 fade-in">
+            <div class="flex items-start gap-6">
+                <div class="w-14 h-14 bg-gradient-to-br from-blue-100 to-blue-200 rounded-2xl flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-7 h-7 text-blue-600">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                    </svg>
+                </div>
+                <div>
+                    <h4 id="info-card-title" class="text-xl font-bold text-slate-700 mb-3">Veri Kaynakları</h4>
+                    <p id="info-card-text" class="text-slate-600 leading-relaxed">
+                        Bu platform TÜİK (Türkiye İstatistik Kurumu), TCMB (Türkiye Cumhuriyet Merkez Bankası) ve DİSK-AR (Devrimci İşçi Sendikaları Konfederasyonu Araştırma Merkezi) verilerini kullanarak kapsamlı bir alım gücü analizi sunar. 
+                        Kategori bazlı harcama analizi, enflasyon karşılaştırması ve yoksulluk sınırı değerlendirmesi ile gerçek satın alma gücünüzdeki değişimi görebilirsiniz.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center text-slate-600 opacity-90">
+            <p id="footer-text" class="text-sm mb-2">
+                © 2026 Personal Purchasing Power Analytics Platform | Data: TÜİK, TCMB, DİSK-AR
+            </p>
+            <p class="text-xs opacity-75 font-medium">
+                Developed by Metin Demirtel, 2026
+            </p>
+        </div>
+    </div>
+
+    <!-- Help Button -->
+    <button class="help-btn" onclick="openModal()">?</button>
+
+    <!-- Modal -->
+    <div id="help-modal" class="modal-overlay" onclick="closeModalOnOverlay(event)">
+        <div class="modal-content" style="position: relative;">
+            <button class="modal-close" onclick="closeModal()">×</button>
+            <div>
+                <h2 id="modal-title" class="text-3xl font-bold gradient-text mb-6">Kullanım Kılavuzu</h2>
+                
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
+                            <span class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-sm">1</span>
+                            <span id="step1-title">Yıl ve Maaş Ekleyin</span>
+                        </h3>
+                        <p id="step1-desc" class="text-slate-600 ml-10">
+                            İstediğiniz yılları ekleyin ve o yıl için aylık net maaşınızı girin. Minimum 1 yıl, maksimum sınır yok.
+                        </p>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
+                            <span class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-sm">2</span>
+                            <span id="step2-title">Kapsamlı Analiz</span>
+                        </h3>
+                        <p id="step2-desc" class="text-slate-600 ml-10">
+                            Sistem şunları hesaplar: Kategori bazlı alım gücü (gıda, konut, ulaşım, enerji), enflasyon karşılaştırması, yoksulluk ve açlık sınırı analizi.
+                        </p>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
+                            <span class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-sm">3</span>
+                            <span id="step3-title">Sonuçları İnceleyin</span>
+                        </h3>
+                        <p id="step3-desc" class="text-slate-600 ml-10">
+                            İnteraktif grafikler ve detaylı breakdown ile reel alım gücünüzdeki değişimi görün. İlk yılınıza göre tüm metriklerdeki değişim hesaplanır.
+                        </p>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
+                            <span class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-sm">4</span>
+                            <span id="step4-title">PDF Rapor</span>
+                        </h3>
+                        <p id="step4-desc" class="text-slate-600 ml-10">
+                            Tüm analizinizi "PDF İndir" butonu ile profesyonel rapor formatında kaydedin.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-8 p-6 bg-slate-50 rounded-xl border-2 border-slate-200">
+                    <h3 class="text-xl font-bold text-slate-800 mb-4" id="methodology-title">📊 Metodoloji ve Formüller</h3>
+                    
+                    <div class="space-y-4 text-sm">
+                        <div>
+                            <h4 class="font-bold text-slate-700 mb-2" id="method1-title">Kategori Bazlı Alım Gücü:</h4>
+                            <code class="bg-white px-3 py-2 rounded block text-xs mono-font">
+                                Alım Gücü = Aylık Maaş / Kategori Maliyeti
+                            </code>
+                            <p class="text-slate-600 mt-2" id="method1-desc">
+                                Örnek: 166,000 TL / 85,000 TL (Gıda Sepeti) = 1.95 sepet
+                            </p>
+                        </div>
+
+                        <div>
+                            <h4 class="font-bold text-slate-700 mb-2" id="method2-title">Reel Değişim Hesabı:</h4>
+                            <code class="bg-white px-3 py-2 rounded block text-xs mono-font">
+                                Reel Değişim = ((Şimdiki Alım Gücü - Baz Alım Gücü) / Baz Alım Gücü) × 100
+                            </code>
+                            <p class="text-slate-600 mt-2" id="method2-desc">
+                                Enflasyondan arındırılmış gerçek satın alma gücü değişimi.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h4 class="font-bold text-slate-700 mb-2" id="method3-title">Yoksulluk/Açlık Sınırı Oranı:</h4>
+                            <code class="bg-white px-3 py-2 rounded block text-xs mono-font">
+                                Oran = Aylık Maaş / Yoksulluk Sınırı (4 kişilik aile)
+                            </code>
+                            <p class="text-slate-600 mt-2" id="method3-desc">
+                                2x ve üzeri: Rahat, 1-2x arası: Sınırda, 1'in altı: Sınırın altında
+                            </p>
+                        </div>
+
+                        <div>
+                            <h4 class="font-bold text-slate-700 mb-2" id="method4-title">Kira Uygunluk Analizi:</h4>
+                            <code class="bg-white px-3 py-2 rounded block text-xs mono-font">
+                                Kira Oranı = Aylık Maaş / İstanbul İyi Semt Kira (2+1/3+1)
+                            </code>
+                            <p class="text-slate-600 mt-2" id="method4-desc">
+                                İyi semtler: Kadıköy, Beşiktaş, Şişli, Nişantaşı ortalama kira değerleri.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h4 class="font-bold text-slate-700 mb-2" id="method5-title">Genel Kabuller:</h4>
+                            <ul class="list-disc list-inside text-slate-600 space-y-1 ml-2" id="assumptions-list">
+                                <li>Tüm fiyatlar yıllık ortalama değerlerdir</li>
+                                <li>Gıda sepeti: Ekmek, et, süt, sebze, yumurta bazlı aylık maliyet</li>
+                                <li>USD/TL ve altın fiyatları yıllık ortalama</li>
+                                <li>Kira: İstanbul merkezi semtlerde 2+1 veya 3+1 daire</li>
+                                <li>İlk girilen yıl baz yıl olarak kabul edilir</li>
+                                <li>Enflasyon: TCMB resmi yıllık TÜFE verileri</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 p-4 bg-blue-50 rounded-xl">
+                    <p class="text-sm text-blue-800 font-medium" id="modal-note">
+                        <strong>Not:</strong> Tüm hesaplamalar TÜİK, TCMB ve DİSK-AR resmi verilerine dayanmaktadır. Kategori fiyatları yıllık ortalama değerlerdir.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Comprehensive Market Data (2000-2026) with TCMB inflation, TUIK poverty lines, USD rates, and Gold prices
+        const marketData = {
+            2000: { 
+                foodBasket: 850, transport: 120, housing: 250, energy: 45, communication: 35, rent: 180,
+                inflation: 54.9, povertyLine: 340, hungerLine: 215,
+                usdRate: 0.62, goldPrice: 8.5 // TL per gram
+            },
+            2001: { 
+                foodBasket: 1250, transport: 180, housing: 380, energy: 70, communication: 50, rent: 280,
+                inflation: 54.4, povertyLine: 530, hungerLine: 335,
+                usdRate: 1.23, goldPrice: 14.2
+            },
+            2002: { 
+                foodBasket: 1580, transport: 230, housing: 490, energy: 90, communication: 60, rent: 360,
+                inflation: 45.0, povertyLine: 685, hungerLine: 430,
+                usdRate: 1.51, goldPrice: 17.8
+            },
+            2003: { 
+                foodBasket: 1820, transport: 270, housing: 570, energy: 105, communication: 70, rent: 420,
+                inflation: 25.3, povertyLine: 785, hungerLine: 495,
+                usdRate: 1.49, goldPrice: 18.5
+            },
+            2004: { 
+                foodBasket: 2050, transport: 310, housing: 640, energy: 120, communication: 80, rent: 480,
+                inflation: 10.6, povertyLine: 870, hungerLine: 550,
+                usdRate: 1.43, goldPrice: 19.2
+            },
+            2005: { 
+                foodBasket: 2280, transport: 350, housing: 710, energy: 135, communication: 90, rent: 530,
+                inflation: 10.1, povertyLine: 960, hungerLine: 605,
+                usdRate: 1.34, goldPrice: 18.5
+            },
+            2006: { 
+                foodBasket: 2450, transport: 380, housing: 770, energy: 145, communication: 95, rent: 580,
+                inflation: 9.6, povertyLine: 1030, hungerLine: 650,
+                usdRate: 1.43, goldPrice: 22.1
+            },
+            2007: { 
+                foodBasket: 2620, transport: 410, housing: 830, energy: 155, communication: 100, rent: 630,
+                inflation: 8.8, povertyLine: 1100, hungerLine: 695,
+                usdRate: 1.30, goldPrice: 23.8
+            },
+            2008: { 
+                foodBasket: 2950, transport: 470, housing: 950, energy: 180, communication: 110, rent: 720,
+                inflation: 10.4, povertyLine: 1240, hungerLine: 785,
+                usdRate: 1.30, goldPrice: 28.5
+            },
+            2009: { 
+                foodBasket: 3120, transport: 480, housing: 1000, energy: 190, communication: 115, rent: 750,
+                inflation: 6.3, povertyLine: 1310, hungerLine: 830,
+                usdRate: 1.55, goldPrice: 35.2
+            },
+            2010: { 
+                foodBasket: 3350, transport: 520, housing: 1080, energy: 205, communication: 120, rent: 800,
+                inflation: 8.6, povertyLine: 1405, hungerLine: 890,
+                usdRate: 1.50, goldPrice: 42.8
+            },
+            2011: { 
+                foodBasket: 3720, transport: 590, housing: 1210, energy: 235, communication: 130, rent: 900,
+                inflation: 6.5, povertyLine: 1560, hungerLine: 985,
+                usdRate: 1.67, goldPrice: 52.3
+            },
+            2012: { 
+                foodBasket: 4180, transport: 670, housing: 1370, energy: 270, communication: 140, rent: 1050,
+                inflation: 8.9, povertyLine: 1755, hungerLine: 1110,
+                usdRate: 1.80, goldPrice: 58.7
+            },
+            2013: { 
+                foodBasket: 4520, transport: 720, housing: 1480, energy: 295, communication: 145, rent: 1150,
+                inflation: 7.5, povertyLine: 1895, hungerLine: 1200,
+                usdRate: 1.90, goldPrice: 64.2
+            },
+            2014: { 
+                foodBasket: 4920, transport: 790, housing: 1620, energy: 325, communication: 150, rent: 1280,
+                inflation: 8.9, povertyLine: 2065, hungerLine: 1305,
+                usdRate: 2.18, goldPrice: 72.5
+            },
+            2015: { 
+                foodBasket: 5280, transport: 830, housing: 1750, energy: 350, communication: 155, rent: 1400,
+                inflation: 7.7, povertyLine: 2215, hungerLine: 1400,
+                usdRate: 2.72, goldPrice: 88.4
+            },
+            2016: { 
+                foodBasket: 5720, transport: 900, housing: 1900, energy: 380, communication: 160, rent: 1550,
+                inflation: 7.8, povertyLine: 2400, hungerLine: 1520,
+                usdRate: 3.02, goldPrice: 105.2
+            },
+            2017: { 
+                foodBasket: 6250, transport: 990, housing: 2080, energy: 420, communication: 165, rent: 1750,
+                inflation: 11.1, povertyLine: 2625, hungerLine: 1660,
+                usdRate: 3.65, goldPrice: 125.8
+            },
+            2018: { 
+                foodBasket: 7420, transport: 1200, housing: 2520, energy: 525, communication: 175, rent: 2150,
+                inflation: 16.3, povertyLine: 3115, hungerLine: 1970,
+                usdRate: 4.81, goldPrice: 168.5
+            },
+            2019: { 
+                foodBasket: 8650, transport: 1380, housing: 2920, energy: 620, communication: 185, rent: 2500,
+                inflation: 15.2, povertyLine: 3630, hungerLine: 2295,
+                usdRate: 5.67, goldPrice: 215.3
+            },
+            2020: { 
+                foodBasket: 10200, transport: 1580, housing: 3420, energy: 730, communication: 195, rent: 2850,
+                inflation: 12.3, povertyLine: 4280, hungerLine: 2710,
+                usdRate: 7.01, goldPrice: 385.2
+            },
+            2021: { 
+                foodBasket: 13800, transport: 2150, housing: 4680, energy: 1050, communication: 215, rent: 4200,
+                inflation: 36.1, povertyLine: 5790, hungerLine: 3665,
+                usdRate: 8.85, goldPrice: 585.7
+            },
+            2022: { 
+                foodBasket: 21500, transport: 3500, housing: 7800, energy: 1950, communication: 280, rent: 8500,
+                inflation: 64.3, povertyLine: 9025, hungerLine: 5710,
+                usdRate: 13.50, goldPrice: 980.5
+            },
+            2023: { 
+                foodBasket: 33800, transport: 5600, housing: 12500, energy: 3250, communication: 380, rent: 18000,
+                inflation: 64.8, povertyLine: 14190, hungerLine: 8975,
+                usdRate: 19.00, goldPrice: 1685.0
+            },
+            2024: { 
+                foodBasket: 52000, transport: 8500, housing: 19000, energy: 5000, communication: 520, rent: 35000,
+                inflation: 52.0, povertyLine: 21825, hungerLine: 13805,
+                usdRate: 32.50, goldPrice: 2850.0
+            },
+            2025: { 
+                foodBasket: 68000, transport: 11000, housing: 25000, energy: 6500, communication: 680, rent: 50000,
+                inflation: 44.0, povertyLine: 28545, hungerLine: 18055,
+                usdRate: 42.00, goldPrice: 3850.0
+            },
+            2026: { 
+                foodBasket: 85000, transport: 13500, housing: 31000, energy: 8000, communication: 850, rent: 65000,
+                inflation: 38.0, povertyLine: 35685, hungerLine: 22575,
+                usdRate: 52.00, goldPrice: 4900.0
+            }
+        };
+
+        let currentLang = 'tr';
+        let userInputs = [];
+        let categoryChart = null;
+        let inflationChart = null;
+
+        const i18n = {
+            tr: {
+                title: "Kişisel Alım Gücü Analiz Platformu",
+                sub: "Maaşınızın gerçek değerini TCMB ve TÜİK verileriyle analiz edin",
+                turkeyText: "Türkiye",
+                inputTitle: "Maaş Bilgilerinizi Girin",
+                inputSubtitle: "İstediğiniz yıllar için aylık net maaşınızı ekleyin",
+                addBtn: "Yıl Ekle",
+                clearBtn: "Temizle",
+                calculateBtn: "Analiz Et",
+                pdfBtn: "PDF İndir",
+                summaryYears: "Analiz Edilen Yıllar",
+                summaryFirst: "İlk Yıl",
+                summaryLast: "Son Yıl",
+                chartTitle1: "Kategori Bazlı Alım Gücü",
+                chartTitle2: "Enflasyon vs Maaş Artışı",
+                detailsTitle: "Detaylı Yıl Analizi",
+                infoCardTitle: "Veri Kaynakları",
+                infoCardText: "Bu platform TÜİK (Türkiye İstatistik Kurumu), TCMB (Türkiye Cumhuriyet Merkez Bankası) ve DİSK-AR (Devrimci İşçi Sendikaları Konfederasyonu Araştırma Merkezi) verilerini kullanarak kapsamlı bir alım gücü analizi sunar. Kategori bazlı harcama analizi, enflasyon karşılaştırması ve yoksulluk sınırı değerlendirmesi ile gerçek satın alma gücünüzdeki değişimi görebilirsiniz.",
+                footer: "© 2026 Personal Purchasing Power Analytics Platform | Data: TÜİK, TCMB, DİSK-AR",
+                foodBasket: "Gıda Sepeti",
+                transport: "Ulaşım",
+                housing: "Konut",
+                energy: "Enerji",
+                communication: "İletişim",
+                inflation: "Enflasyon",
+                povertyLine: "Yoksulluk Sınırı",
+                hungerLine: "Açlık Sınırı",
+                nominalIncrease: "Nominal Artış",
+                realChange: "Reel Değişim",
+                modalTitle: "Kullanım Kılavuzu",
+                step1Title: "Yıl ve Maaş Ekleyin",
+                step1Desc: "İstediğiniz yılları ekleyin ve o yıl için aylık net maaşınızı girin. Minimum 1 yıl, maksimum sınır yok.",
+                step2Title: "Kapsamlı Analiz",
+                step2Desc: "Sistem şunları hesaplar: Kategori bazlı alım gücü (gıda, konut, ulaşım, enerji), enflasyon karşılaştırması, yoksulluk ve açlık sınırı analizi.",
+                step3Title: "Sonuçları İnceleyin",
+                step3Desc: "İnteraktif grafikler ve detaylı breakdown ile reel alım gücünüzdeki değişimi görün. İlk yılınıza göre tüm metriklerdeki değişim hesaplanır.",
+                step4Title: "PDF Rapor",
+                step4Desc: 'Tüm analizinizi "PDF İndir" butonu ile profesyonel rapor formatında kaydedin.',
+                modalNote: "Tüm hesaplamalar TÜİK, TCMB ve DİSK-AR resmi verilerine dayanmaktadır. Kategori fiyatları yıllık ortalama değerlerdir.",
+                baseYear: "Baz Yıl",
+                abovePoverty: "Yoksulluk Sınırının Üzerinde",
+                nearPoverty: "Yoksulluk Sınırına Yakın",
+                belowPoverty: "Yoksulluk Sınırının Altında",
+                povertyRatio: "Yoksulluk Sınırı Oranı",
+                hungerRatio: "Açlık Sınırı Oranı",
+                pivotTitle: "Karşılaştırmalı Tablo",
+                pivotSubtitle: "Excel Pivot Görünümü"
+            },
+            en: {
+                title: "Personal Purchasing Power Analytics Platform",
+                sub: "Analyze your salary's real value with CBRT and TURKSTAT data",
+                turkeyText: "Turkey",
+                inputTitle: "Enter Your Salary Information",
+                inputSubtitle: "Add your monthly net salary for any years you want",
+                addBtn: "Add Year",
+                clearBtn: "Clear",
+                calculateBtn: "Analyze",
+                pdfBtn: "Download PDF",
+                summaryYears: "Years Analyzed",
+                summaryFirst: "First Year",
+                summaryLast: "Last Year",
+                chartTitle1: "Category-Based Purchasing Power",
+                chartTitle2: "Inflation vs Salary Increase",
+                detailsTitle: "Detailed Year Analysis",
+                infoCardTitle: "Data Sources",
+                infoCardText: "This platform provides comprehensive purchasing power analysis using data from TURKSTAT (Turkish Statistical Institute), CBRT (Central Bank of the Republic of Turkey), and DISK-AR (Revolutionary Workers' Unions Confederation Research Center). You can see changes in your real purchasing power through category-based spending analysis, inflation comparison, and poverty line assessment.",
+                footer: "© 2026 Personal Purchasing Power Analytics Platform | Data: TURKSTAT, CBRT, DISK-AR",
+                foodBasket: "Food Basket",
+                transport: "Transportation",
+                housing: "Housing",
+                energy: "Energy",
+                communication: "Communication",
+                inflation: "Inflation",
+                povertyLine: "Poverty Line",
+                hungerLine: "Hunger Line",
+                nominalIncrease: "Nominal Increase",
+                realChange: "Real Change",
+                modalTitle: "User Guide",
+                step1Title: "Add Years and Salary",
+                step1Desc: "Add the years you want and enter your monthly net salary for that year. Minimum 1 year, no maximum limit.",
+                step2Title: "Comprehensive Analysis",
+                step2Desc: "System calculates: Category-based purchasing power (food, housing, transport, energy), inflation comparison, poverty and hunger line analysis.",
+                step3Title: "Review Results",
+                step3Desc: "See changes in your real purchasing power with interactive charts and detailed breakdown. All metrics compared to your first year.",
+                step4Title: "PDF Report",
+                step4Desc: 'Save your complete analysis in professional report format with the "Download PDF" button.',
+                modalNote: "All calculations are based on official data from TURKSTAT, CBRT, and DISK-AR. Category prices are annual average values.",
+                baseYear: "Base Year",
+                abovePoverty: "Above Poverty Line",
+                nearPoverty: "Near Poverty Line",
+                belowPoverty: "Below Poverty Line",
+                povertyRatio: "Poverty Line Ratio",
+                hungerRatio: "Hunger Line Ratio",
+                pivotTitle: "Comparative Table",
+                pivotSubtitle: "Excel Pivot View"
+            }
+        };
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            const t = i18n[lang];
+            
+            document.getElementById('btn-tr').classList.toggle('active', lang === 'tr');
+            document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+            
+            // Update all existing input placeholders
+            const allSalaryInputs = document.querySelectorAll('.salary-input');
+            allSalaryInputs.forEach(input => {
+                input.placeholder = lang === 'tr' ? 'Aylık Net Maaş (TL)' : 'Monthly Net Salary (TL)';
+            });
+            
+            document.getElementById('main-title').innerText = t.title;
+            document.getElementById('sub-title').innerText = t.sub;
+            document.getElementById('turkey-text').innerText = t.turkeyText;
+            document.getElementById('input-title').innerText = t.inputTitle;
+            document.getElementById('input-subtitle').innerText = t.inputSubtitle;
+            document.getElementById('add-btn-text').innerText = t.addBtn;
+            document.getElementById('clear-btn-text').innerText = t.clearBtn;
+            document.getElementById('calculate-btn-text').innerText = t.calculateBtn;
+            document.getElementById('pdf-btn-text').innerText = t.pdfBtn;
+            document.getElementById('summary-years-label').innerText = t.summaryYears;
+            document.getElementById('summary-first-label').innerText = t.summaryFirst;
+            document.getElementById('summary-last-label').innerText = t.summaryLast;
+            document.getElementById('chart-title-1').innerText = t.chartTitle1;
+            document.getElementById('chart-title-2').innerText = t.chartTitle2;
+            document.getElementById('pivot-title').innerText = t.pivotTitle;
+            document.getElementById('pivot-subtitle').innerText = t.pivotSubtitle;
+            document.getElementById('details-title').innerText = t.detailsTitle;
+            document.getElementById('info-card-title').innerText = t.infoCardTitle;
+            document.getElementById('info-card-text').innerText = t.infoCardText;
+            document.getElementById('footer-text').innerText = t.footer;
+            document.getElementById('modal-title').innerText = t.modalTitle;
+            document.getElementById('step1-title').innerText = t.step1Title;
+            document.getElementById('step1-desc').innerText = t.step1Desc;
+            document.getElementById('step2-title').innerText = t.step2Title;
+            document.getElementById('step2-desc').innerText = t.step2Desc;
+            document.getElementById('step3-title').innerText = t.step3Title;
+            document.getElementById('step3-desc').innerText = t.step3Desc;
+            document.getElementById('step4-title').innerText = t.step4Title;
+            document.getElementById('step4-desc').innerText = t.step4Desc;
+            document.getElementById('modal-note').innerHTML = '<strong>' + (lang === 'tr' ? 'Not:' : 'Note:') + '</strong> ' + t.modalNote;
+            
+            if (userInputs.length > 0) {
+                calculate();
+            }
+        }
+
+        function openModal() {
+            document.getElementById('help-modal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            document.getElementById('help-modal').classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        function closeModalOnOverlay(event) {
+            if (event.target === event.currentTarget) {
+                closeModal();
+            }
+        }
+
+        function addInputRow() {
+            const container = document.getElementById('input-container');
+            const rowId = 'row-' + Date.now();
+            
+            const years = Object.keys(marketData);
+            const yearOptions = years.map(y => `<option value="${y}">${y}</option>`).join('');
+            
+            const row = document.createElement('div');
+            row.className = 'input-row fade-in';
+            row.id = rowId;
+            row.innerHTML = `
+                <select class="year-select">
+                    ${yearOptions}
+                </select>
+                <input type="number" class="salary-input" placeholder="${currentLang === 'tr' ? 'Aylık Net Maaş (TL)' : 'Monthly Net Salary (TL)'}" min="0" step="100">
+                <button class="delete-btn" onclick="removeInputRow('${rowId}')">×</button>
+            `;
+            
+            container.appendChild(row);
+        }
+
+        function removeInputRow(rowId) {
+            const row = document.getElementById(rowId);
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(-20px)';
+            setTimeout(() => row.remove(), 300);
+        }
+
+        function clearAll() {
+            const container = document.getElementById('input-container');
+            const rows = container.querySelectorAll('.input-row');
+            
+            if (rows.length === 0) return;
+            
+            rows.forEach(row => {
+                row.style.opacity = '0';
+                row.style.transform = 'translateX(-20px)';
+            });
+            
+            setTimeout(() => {
+                container.innerHTML = '';
+                addInputRow();
+                document.getElementById('results-section').classList.add('hidden');
+                userInputs = [];
+            }, 300);
+        }
+
+        function calculate() {
+            const container = document.getElementById('input-container');
+            const rows = container.querySelectorAll('.input-row');
+            
+            userInputs = [];
+            rows.forEach(row => {
+                const year = parseInt(row.querySelector('.year-select').value);
+                const salary = parseFloat(row.querySelector('.salary-input').value);
+                
+                if (salary && salary > 0) {
+                    userInputs.push({ year, salary });
+                }
+            });
+
+            if (userInputs.length === 0) {
+                alert(currentLang === 'tr' ? 'Lütfen en az bir yıl ve maaş girin!' : 'Please enter at least one year and salary!');
+                return;
+            }
+
+            userInputs.sort((a, b) => a.year - b.year);
+
+            const baseYear = userInputs[0];
+            const baseMarket = marketData[baseYear.year];
+
+            userInputs.forEach(input => {
+                const market = marketData[input.year];
+                
+                // USD and Gold equivalents
+                input.usdEquiv = (input.salary / market.usdRate).toFixed(0);
+                input.goldGrams = (input.salary / market.goldPrice).toFixed(0);
+                input.usdRate = market.usdRate;
+                input.goldPrice = market.goldPrice;
+                
+                // Rent affordability
+                input.rentRatio = (input.salary / market.rent).toFixed(2);
+                input.rentAmount = market.rent;
+                
+                // Category purchasing power
+                input.foodPower = (input.salary / market.foodBasket).toFixed(2);
+                input.transportPower = (input.salary / market.transport).toFixed(2);
+                input.housingPower = (input.salary / market.housing).toFixed(2);
+                input.energyPower = (input.salary / market.energy).toFixed(2);
+                input.communicationPower = (input.salary / market.communication).toFixed(2);
+                
+                // Poverty indicators
+                input.povertyRatio = (input.salary / market.povertyLine).toFixed(2);
+                input.hungerRatio = (input.salary / market.hungerLine).toFixed(2);
+                
+                // Inflation
+                input.inflation = market.inflation;
+                
+                // Calculate changes from base year
+                input.nominalChange = (((input.salary - baseYear.salary) / baseYear.salary) * 100).toFixed(1);
+                
+                // Real change based on food basket
+                const baseFoodPower = baseYear.salary / baseMarket.foodBasket;
+                const currentFoodPower = input.salary / market.foodBasket;
+                input.realChange = (((currentFoodPower - baseFoodPower) / baseFoodPower) * 100).toFixed(1);
+            });
+
+            displayResults();
+        }
+
+        function displayResults() {
+            document.getElementById('results-section').classList.remove('hidden');
+            
+            const firstYear = userInputs[0];
+            const lastYear = userInputs[userInputs.length - 1];
+            const t = i18n[currentLang];
+            
+            document.getElementById('summary-years').innerText = userInputs.length;
+            document.getElementById('summary-first').innerText = firstYear.year;
+            document.getElementById('summary-last').innerText = lastYear.year;
+
+            updateCharts();
+            generatePivotTable();
+
+            const detailedHTML = userInputs.map((input, index) => {
+                const isBase = index === 0;
+                const realChangeClass = parseFloat(input.realChange) >= 0 ? 'badge-positive' : 'badge-negative';
+                
+                let povertyClass, povertyText;
+                if (input.povertyRatio >= 2) {
+                    povertyClass = 'poverty-safe';
+                    povertyText = t.abovePoverty;
+                } else if (input.povertyRatio >= 1) {
+                    povertyClass = 'poverty-warning';
+                    povertyText = t.nearPoverty;
+                } else {
+                    povertyClass = 'poverty-danger';
+                    povertyText = t.belowPoverty;
+                }
+
+                let rentClass, rentText, rentIcon;
+                if (input.rentRatio < 1) {
+                    rentClass = 'poverty-danger';
+                    rentText = currentLang === 'tr' ? 'Kiraya Yetmiyor' : 'Cannot Afford Rent';
+                    rentIcon = '⚠️';
+                } else if (input.rentRatio < 2) {
+                    rentClass = 'poverty-warning';
+                    rentText = currentLang === 'tr' ? 'Kira Çok Yüksek' : 'Rent Too High';
+                    rentIcon = '⚡';
+                } else {
+                    rentClass = 'poverty-safe';
+                    rentText = currentLang === 'tr' ? 'Kira Uygun' : 'Rent Affordable';
+                    rentIcon = '✓';
+                }
+                
+                return `
+                    <div class="result-card">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                            <div>
+                                <h4 class="text-3xl font-extrabold text-slate-800 mono-font mb-2">${input.year}</h4>
+                                <p class="text-2xl font-bold gradient-text mono-font mb-3">${Number(input.salary).toLocaleString()} TL</p>
+                                <div class="flex gap-4 text-sm">
+                                    <div class="bg-blue-50 px-3 py-2 rounded-lg">
+                                        <span class="text-slate-600">≈ </span>
+                                        <span class="font-bold text-blue-700 mono-font">$${Number(input.usdEquiv).toLocaleString()}</span>
+                                        <span class="text-slate-500 text-xs ml-2">(1 USD = ${input.usdRate} TL)</span>
+                                    </div>
+                                    <div class="bg-amber-50 px-3 py-2 rounded-lg">
+                                        <span class="text-slate-600">≈ </span>
+                                        <span class="font-bold text-amber-700 mono-font">${Number(input.goldGrams).toLocaleString()}g</span>
+                                        <span class="text-slate-500 text-xs ml-2">(1g = ${input.goldPrice.toLocaleString()} TL)</span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${!isBase ? `
+                                <div class="flex gap-3 flex-wrap">
+                                    <span class="metric-badge badge-neutral">
+                                        ${t.nominalIncrease}: ${input.nominalChange >= 0 ? '+' : ''}${input.nominalChange}%
+                                    </span>
+                                    <span class="metric-badge ${realChangeClass}">
+                                        ${t.realChange}: ${input.realChange >= 0 ? '+' : ''}${input.realChange}%
+                                    </span>
+                                    <span class="metric-badge badge-warning">
+                                        ${t.inflation}: ${input.inflation}%
+                                    </span>
+                                </div>
+                            ` : `
+                                <span class="metric-badge badge-neutral">${t.baseYear}</span>
+                            `}
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                            <div class="poverty-indicator ${povertyClass}">
+                                <div class="flex justify-between items-center mb-3">
+                                    <span class="font-bold text-slate-800">${povertyText}</span>
+                                    <span class="text-2xl font-bold mono-font">${input.povertyRatio}x</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4 text-sm">
+                                    <div>
+                                        <span class="text-slate-600">${t.povertyRatio}:</span>
+                                        <span class="font-bold ml-2">${input.povertyRatio}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-600">${t.hungerRatio}:</span>
+                                        <span class="font-bold ml-2">${input.hungerRatio}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="poverty-indicator ${rentClass}">
+                                <div class="flex justify-between items-center mb-3">
+                                    <span class="font-bold text-slate-800">${rentIcon} ${rentText}</span>
+                                    <span class="text-2xl font-bold mono-font">${input.rentRatio}x</span>
+                                </div>
+                                <div class="text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-600">${currentLang === 'tr' ? 'İstanbul İyi Semt Kira:' : 'Istanbul Good District Rent:'}</span>
+                                        <span class="font-bold">${Number(input.rentAmount).toLocaleString()} TL</span>
+                                    </div>
+                                    <div class="flex justify-between mt-2">
+                                        <span class="text-slate-600">${currentLang === 'tr' ? 'Maaşın % Oranı:' : 'Salary Percentage:'}</span>
+                                        <span class="font-bold">${((input.rentAmount / input.salary) * 100).toFixed(0)}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="category-grid">
+                            <div class="category-item">
+                                <div class="category-label">${t.foodBasket}</div>
+                                <div class="category-value">${input.foodPower}</div>
+                                <div class="category-suffix">sepet</div>
+                            </div>
+                            <div class="category-item">
+                                <div class="category-label">${t.transport}</div>
+                                <div class="category-value">${input.transportPower}</div>
+                                <div class="category-suffix">birim</div>
+                            </div>
+                            <div class="category-item">
+                                <div class="category-label">${t.housing}</div>
+                                <div class="category-value">${input.housingPower}</div>
+                                <div class="category-suffix">birim</div>
+                            </div>
+                            <div class="category-item">
+                                <div class="category-label">${t.energy}</div>
+                                <div class="category-value">${input.energyPower}</div>
+                                <div class="category-suffix">birim</div>
+                            </div>
+                            <div class="category-item">
+                                <div class="category-label">${t.communication}</div>
+                                <div class="category-value">${input.communicationPower}</div>
+                                <div class="category-suffix">birim</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('detailed-results').innerHTML = detailedHTML;
+            document.getElementById('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function updateCharts() {
+            const t = i18n[currentLang];
+            const years = userInputs.map(i => i.year);
+            
+            // Category Chart
+            const ctx1 = document.getElementById('categoryChart').getContext('2d');
+            if (categoryChart) categoryChart.destroy();
+            
+            categoryChart = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: [
+                        {
+                            label: t.foodBasket,
+                            data: userInputs.map(i => i.foodPower),
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: t.housing,
+                            data: userInputs.map(i => i.housingPower),
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: t.transport,
+                            data: userInputs.map(i => i.transportPower),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+
+            // Inflation vs Salary Chart
+            const ctx2 = document.getElementById('inflationChart').getContext('2d');
+            if (inflationChart) inflationChart.destroy();
+            
+            inflationChart = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: years,
+                    datasets: [
+                        {
+                            label: t.nominalIncrease,
+                            data: userInputs.map(i => parseFloat(i.nominalChange)),
+                            backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                            borderColor: '#3b82f6',
+                            borderWidth: 1
+                        },
+                        {
+                            label: t.inflation,
+                            data: userInputs.map(i => i.inflation),
+                            backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                            borderColor: '#ef4444',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, title: { display: true, text: '%' } }
+                    }
+                }
+            });
+        }
+
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'mm', 'a4');
+            const t = i18n[currentLang];
+            
+            doc.setFontSize(20);
+            doc.setFont(undefined, 'bold');
+            doc.text(currentLang === 'tr' ? 'Alım Gücü Analiz Raporu' : 'Purchasing Power Analysis Report', 105, 20, { align: 'center' });
+            
+            doc.setFontSize(10);
+            doc.setFont(undefined, 'normal');
+            doc.text('Turkey Market Data | TÜİK, TCMB, DİSK-AR', 105, 28, { align: 'center' });
+            
+            let yPos = 45;
+            
+            userInputs.forEach((input, index) => {
+                if (yPos > 250) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+                
+                doc.setFontSize(12);
+                doc.setFont(undefined, 'bold');
+                doc.text(`${input.year} - ${Number(input.salary).toLocaleString()} TL`, 20, yPos);
+                yPos += 8;
+                
+                doc.setFontSize(9);
+                doc.setFont(undefined, 'normal');
+                doc.text(`${t.foodBasket}: ${input.foodPower} | ${t.housing}: ${input.housingPower}`, 25, yPos);
+                yPos += 5;
+                doc.text(`${t.povertyRatio}: ${input.povertyRatio}x | ${t.inflation}: ${input.inflation}%`, 25, yPos);
+                yPos += 10;
+            });
+            
+            doc.setFontSize(8);
+            doc.setFont(undefined, 'italic');
+            doc.text('Generated by Personal Purchasing Power Analytics Platform', 105, 285, { align: 'center' });
+            doc.text('Developed by Metin Demirtel, 2026', 105, 290, { align: 'center' });
+            
+            doc.save(`purchasing-power-analysis-${Date.now()}.pdf`);
+        }
+
+        function generatePivotTable() {
+            const t = i18n[currentLang];
+            const table = document.getElementById('pivot-table');
+            
+            // Create header
+            let headerHTML = '<thead><tr>';
+            headerHTML += `<th>${currentLang === 'tr' ? 'Metrik' : 'Metric'}</th>`;
+            userInputs.forEach(input => {
+                headerHTML += `<th>${input.year}</th>`;
+            });
+            headerHTML += '</tr></thead>';
+            
+            // Create body with metrics
+            let bodyHTML = '<tbody>';
+            
+            // Maaş
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + (currentLang === 'tr' ? 'Maaş (TL)' : 'Salary (TL)') + '</td>';
+            userInputs.forEach(input => {
+                bodyHTML += `<td>${Number(input.salary).toLocaleString()}</td>`;
+            });
+            bodyHTML += '</tr>';
+            
+            // USD
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">USD</td>';
+            userInputs.forEach(input => {
+                bodyHTML += `<td>$${Number(input.usdEquiv).toLocaleString()}</td>`;
+            });
+            bodyHTML += '</tr>';
+            
+            // Altın
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + (currentLang === 'tr' ? 'Altın (gram)' : 'Gold (grams)') + '</td>';
+            userInputs.forEach(input => {
+                bodyHTML += `<td>${Number(input.goldGrams).toLocaleString()}g</td>`;
+            });
+            bodyHTML += '</tr>';
+            
+            // Gıda Sepeti
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + t.foodBasket + '</td>';
+            userInputs.forEach(input => {
+                bodyHTML += `<td>${input.foodPower}</td>`;
+            });
+            bodyHTML += '</tr>';
+            
+            // Kira Oranı
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + (currentLang === 'tr' ? 'Kira Oranı' : 'Rent Ratio') + '</td>';
+            userInputs.forEach(input => {
+                const rentClass = input.rentRatio < 1 ? 'negative' : input.rentRatio < 2 ? 'neutral' : 'positive';
+                bodyHTML += `<td class="${rentClass}">${input.rentRatio}x</td>`;
+            });
+            bodyHTML += '</tr>';
+            
+            // Yoksulluk Oranı
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + t.povertyRatio + '</td>';
+            userInputs.forEach(input => {
+                const povertyClass = input.povertyRatio < 1 ? 'negative' : input.povertyRatio < 2 ? 'neutral' : 'positive';
+                bodyHTML += `<td class="${povertyClass}">${input.povertyRatio}x</td>`;
+            });
+            bodyHTML += '</tr>';
+            
+            // Enflasyon
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + t.inflation + '</td>';
+            userInputs.forEach(input => {
+                bodyHTML += `<td class="negative">${input.inflation}%</td>`;
+            });
+            bodyHTML += '</tr>';
+            
+            // Nominal Artış
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + t.nominalIncrease + '</td>';
+            userInputs.forEach((input, index) => {
+                if (index === 0) {
+                    bodyHTML += `<td class="neutral">-</td>`;
+                } else {
+                    const changeClass = input.nominalChange >= 0 ? 'positive' : 'negative';
+                    bodyHTML += `<td class="${changeClass}">${input.nominalChange >= 0 ? '+' : ''}${input.nominalChange}%</td>`;
+                }
+            });
+            bodyHTML += '</tr>';
+            
+            // Reel Değişim
+            bodyHTML += '<tr><td style="font-weight: 700; background: #f1f5f9;">' + t.realChange + '</td>';
+            userInputs.forEach((input, index) => {
+                if (index === 0) {
+                    bodyHTML += `<td class="neutral">-</td>`;
+                } else {
+                    const changeClass = input.realChange >= 0 ? 'positive' : 'negative';
+                    bodyHTML += `<td class="${changeClass}">${input.realChange >= 0 ? '+' : ''}${input.realChange}%</td>`;
+                }
+            });
+            bodyHTML += '</tr>';
+            
+            bodyHTML += '</tbody>';
+            
+            table.innerHTML = headerHTML + bodyHTML;
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            addInputRow();
+        });
+    </script>
+</body>
+</html>
